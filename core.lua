@@ -191,7 +191,7 @@ local function CreateVaultButton()
 		["name"] = "ExpansionUtilsGreatVault",
 		["atlas"] = "GreatVault-32x32",
 		["dbtab"] = EVTAB["MMBtnGreatVault"],
-		["vTT"] = {{"LID_GREATVAULT", "|T136033:16:16:0:0|t ExpansionUtils"}, {"LID_LEFTCLICK", "LID_TOGGLECHARACTEROVERVIEW"}, {"LID_RIGHTCLICK", "LID_TOGGLEGREATVAULT"}},
+		["vTT"] = {{"LID_GREATVAULT", "|T136033:16:16:0:0|t ExpansionUtils"}, {"LID_LEFTCLICK", "LID_TOGGLECHARACTEROVERVIEW"}, {"LID_SHIFTLEFTCLICK", "LID_TOGGLEGREATVAULT"}, {"LID_RIGHTCLICK", "LID_OPENSETTINGS"}, {"LID_SHIFTRIGHTCLICK", "LID_HIDEMINIMAPBUTTON"}},
 		["vTTUpdate"] = function(sel, tt)
 			if C_WeeklyRewards.HasAvailableRewards() or C_WeeklyRewards.HasGeneratedRewards() then
 				tt:AddDoubleLine(" ", " ")
@@ -225,7 +225,7 @@ local function CreateVaultButton()
 			return false
 		end,
 		["funcL"] = function() ExpansionUtils:ToggleCharacterOverview() end,
-		["funcR"] = function()
+		["funcSL"] = function()
 			if not InCombatLockdown() then
 				if WeeklyRewardsFrame == nil then
 					WeeklyRewards_ShowUI()
@@ -235,6 +235,11 @@ local function CreateVaultButton()
 					WeeklyRewards_ShowUI()
 				end
 			end
+		end,
+		["funcR"] = function() ExpansionUtils:ToggleSettings() end,
+		["funcSR"] = function()
+			ExpansionUtils:SV(EVTAB["MMBtnGreatVault"], "MMBTNGREATVAULT", false)
+			ExpansionUtils:HideMMBtn("ExpansionUtilsGreatVault")
 		end,
 		["addoncomp"] = false,
 		["sw"] = 64,

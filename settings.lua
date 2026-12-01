@@ -275,10 +275,11 @@ function ExpansionUtils:InitSettings()
 		["name"] = "ExpansionUtils",
 		["icon"] = ICON,
 		["dbtab"] = EVTAB,
-		["vTT"] = {{title, version}, {"LID_LEFTCLICK", "LID_OPENSETTINGS"}, {"LID_SHIFTLEFTCLICK", "LID_TOGGLECHARACTEROVERVIEW"}, {"LID_RIGHTCLICK", "LID_HIDEMINIMAPBUTTON"}},
+		["vTT"] = {{title, version}, {"LID_LEFTCLICK", "LID_OPENSETTINGS"}, {"LID_SHIFTLEFTCLICK", "LID_TOGGLECHARACTEROVERVIEW"}, {"LID_RIGHTCLICK", "LID_OPENSETTINGS"}, {"LID_SHIFTRIGHTCLICK", "LID_HIDEMINIMAPBUTTON"}},
 		["funcL"] = function() ExpansionUtils:ToggleSettings() end,
 		["funcSL"] = function() ExpansionUtils:ToggleCharacterOverview() end,
-		["funcR"] = function()
+		["funcR"] = function() ExpansionUtils:ToggleSettings() end,
+		["funcSR"] = function()
 			ExpansionUtils:SV(EVTAB, "MMBTN", false)
 			ExpansionUtils:HideMMBtn("ExpansionUtils")
 			if mmbtnCheckbox then mmbtnCheckbox:SetChecked(false) end
