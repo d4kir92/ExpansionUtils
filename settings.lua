@@ -228,6 +228,7 @@ function ExpansionUtils:InitSettings()
 	AddLanguageSelector(settings)
 	settings:SuspendLayout()
 	settings:AddSearch()
+	settings:AddDiscordFooter("https://discord.gg/CSppjSyt8M")
 	AddCategory("MINIMAPBUTTONS")
 	mmbtnCheckbox = AddMinimapCheckbox("LID_MMBTN", EVTAB, "MMBTN", "ExpansionUtils")
 	if ExpansionUtils:HasSystem("GREATVAULT") then AddMinimapCheckbox("LID_SHOWVAULTMMBTN", EVTAB["MMBtnGreatVault"], "MMBTNGREATVAULT", "ExpansionUtilsGreatVault") end
