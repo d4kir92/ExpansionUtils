@@ -1880,6 +1880,7 @@ local function CreateWindow()
 	window = ExpansionUtils:CreateUIWindow({
 		["name"] = "ExpansionUtilsCharacterOverview",
 		["title"] = "LID_CHARACTEROVERVIEW",
+		["design"] = ExpansionUtils.GetDesign and ExpansionUtils:GetDesign() or nil,
 		["width"] = db["WIDTH"] or DEFAULT_WIDTH,
 		["height"] = db["HEIGHT"] or DEFAULT_HEIGHT,
 		["minWidth"] = DEFAULT_WIDTH,
@@ -1911,11 +1912,13 @@ local function CreateWindow()
 	onlyMaxLevel:SetHitRectInsets(0, 0, 0, 0)
 	onlyMaxLevel:SetPoint("LEFT", footer, "LEFT", 8, 0)
 	onlyMaxLevel:SetChecked(ExpansionUtils:IsCharacterOverviewOnlyMaxLevel())
+	if window.SkinCheckButton then window:SkinCheckButton(onlyMaxLevel) end
 	onlyMaxLevel.Label = onlyMaxLevel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	onlyMaxLevel.Label:SetPoint("LEFT", onlyMaxLevel, "RIGHT", 4, 0)
 	onlyMaxLevel.Label:SetText(Trans("LID_ONLYMAXLEVEL"))
 	onlyMaxLevel:SetScript("OnClick", function(sel) ExpansionUtils:SetCharacterOverviewOnlyMaxLevel(sel:GetChecked() == true) end)
-	CreateFontSizeSlider(footer, onlyMaxLevel.Label)
+	local createdSlider = CreateFontSizeSlider(footer, onlyMaxLevel.Label)
+	if window.SkinSlider then window:SkinSlider(createdSlider) end
 	accountGold = CreateFooterInfo(
 		footer,
 		function(tooltip)

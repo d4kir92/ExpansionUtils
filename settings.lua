@@ -1,39 +1,18 @@
 local _, ExpansionUtils = ...
 local ICON = ExpansionUtils:GetAddonIcon()
-local DEFAULT_WIDTH = 420
-local DEFAULT_HEIGHT = 320
+local DEFAULT_WIDTH = 680
+local DEFAULT_HEIGHT = 480
+local MIN_WIDTH = 580
+local MIN_HEIGHT = 300
 local settings = nil
 local mmbtnCheckbox = nil
-ExpansionUtils.LANGUAGES = {{"English", "enUS"}, {"Deutsch", "deDE"}, {"Español (España)", "esES"}, {"Español (México)", "esMX"}, {"Français", "frFR"}, {"Italiano", "itIT"}, {"한국어", "koKR"}, {"Português (Brasil)", "ptBR"}, {"Русский", "ruRU"}, {"简体中文", "zhCN"}, {"繁體中文", "zhTW"}}
-local languageNames = {}
-for _, info in ipairs(ExpansionUtils.LANGUAGES) do
-	languageNames[info[2]] = info[1]
-end
-
 local languageCallbacks = {}
-function ExpansionUtils:GetLanguage()
-	local lang = type(EVTAB) == "table" and EVTAB.LANGUAGE or nil
-	if languageNames[lang] then return lang end
-	return languageNames[GetLocale()] and GetLocale() or "enUS"
-end
-
-function ExpansionUtils:GetLanguageName()
-	return languageNames[self:GetLanguage()]
-end
-
-local LibTrans = ExpansionUtils.Trans
-function ExpansionUtils:Trans(key, lang, ...)
-	return LibTrans(self, key, lang or ExpansionUtils:GetLanguage(), ...)
-end
 
 function ExpansionUtils:OnLanguage(callback)
 	table.insert(languageCallbacks, callback)
 end
 
-function ExpansionUtils:SetLanguage(lang)
-	if not languageNames[lang] or lang == self:GetLanguage() then return end
-	EVTAB = EVTAB or {}
-	EVTAB.LANGUAGE = lang ~= GetLocale() and lang or nil
+local function NotifyLanguageCallbacks()
 	for _, callback in ipairs(languageCallbacks) do
 		callback()
 	end
@@ -59,94 +38,6 @@ function ExpansionUtils:CreateMinimapButton(params)
 	Refresh()
 	self:OnLanguage(Refresh)
 	return LibCreateMinimapButton(self, params)
-end
-
-local function AddLanguageSelector(window)
-	window.languageRefresh = {}
-	for _, method in ipairs({"AddCategory", "AddCheckbox", "AddSlider", "AddOrderList"}) do
-		local add = window[method]
-		window[method] = function(self, tab)
-			local key = tab.label
-			local widget = add(self, tab)
-			local element = self.elements[#self.elements]
-			local function Refresh()
-				local text = ExpansionUtils:Trans(key)
-				if method == "AddSlider" then
-					widget.Label:SetText(text .. ": " .. tostring(widget.value))
-				elseif widget.Label then
-					widget.Label:SetText(text)
-				end
-
-				ExpansionUtils.UI:SetLabel(element, text)
-				ExpansionUtils.UI:RefreshNewBadge(widget)
-				ExpansionUtils.UI:RefreshNewBadge(widget:GetParent())
-			end
-
-			if method == "AddSlider" then widget.slider:HookScript("OnValueChanged", Refresh) end
-			table.insert(self.languageRefresh, Refresh)
-			return widget
-		end
-	end
-
-	function window.LanguageMenu(_, root)
-		root:CreateTitle(ExpansionUtils:Trans("LID_LANGUAGE"))
-		for _, info in ipairs(ExpansionUtils.LANGUAGES) do
-			local lang = info[2]
-			root:CreateRadio(format("%s (%s)", info[1], lang), function() return ExpansionUtils:GetLanguage() == lang end, function() ExpansionUtils:SetLanguage(lang) end)
-		end
-	end
-
-	if ExpansionUtils:CheckTemplates("WowStyle1DropdownTemplate") then
-		window.Language = CreateFrame("DropdownButton", "ExpansionUtilsOptions_Language", window.titleBar or window, "WowStyle1DropdownTemplate")
-		window.Language:SetScale(0.8)
-		window.Language:SetSize(130, 25)
-		window.Language:SetPoint("TOPLEFT", window.titleBar or window, "TOPLEFT", 10, -1.25)
-		window.Language:SetSelectionText(function() return ExpansionUtils:GetLanguageName() end)
-		window.Language:SetTooltip(function(tooltip) tooltip:SetText(ExpansionUtils:Trans("LID_LANGUAGE")) end)
-		window.Language:SetupMenu(window.LanguageMenu)
-	else
-		window.Language = ExpansionUtils:CreateButton("ExpansionUtilsOptions_Language", window.titleBar or window)
-		window.Language:SetSize(104, 20)
-		window.Language:SetPoint("TOPLEFT", window.titleBar or window, "TOPLEFT", 7, -2)
-		window.Language.Arrow = window.Language:CreateTexture(nil, "OVERLAY")
-		window.Language.Arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
-		window.Language.Arrow:SetSize(16, 16)
-		window.Language.Arrow:SetPoint("RIGHT", window.Language, "RIGHT", -2, 0)
-		window.Language:SetScript("OnClick", function(button)
-			if MenuUtil and MenuUtil.CreateContextMenu then
-				MenuUtil.CreateContextMenu(button, window.LanguageMenu)
-			else
-				local current = 1
-				for index, info in ipairs(ExpansionUtils.LANGUAGES) do
-					if info[2] == ExpansionUtils:GetLanguage() then current = index end
-				end
-
-				ExpansionUtils:SetLanguage(ExpansionUtils.LANGUAGES[current % #ExpansionUtils.LANGUAGES + 1][2])
-			end
-		end)
-
-		window.Language:SetScript("OnEnter", function(button)
-			GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-			GameTooltip:SetText(ExpansionUtils:Trans("LID_LANGUAGE"))
-			GameTooltip:Show()
-		end)
-
-		window.Language:SetScript("OnLeave", GameTooltip_Hide)
-	end
-
-	window.Language:SetText(ExpansionUtils:GetLanguageName())
-	ExpansionUtils:OnLanguage(function()
-		for _, refresh in ipairs(window.languageRefresh) do
-			refresh()
-		end
-
-		window.Language:SetText(ExpansionUtils:GetLanguageName())
-		if window.Language.GenerateMenu then window.Language:GenerateMenu() end
-		if window.search then
-			window.search.Hint:SetText(ExpansionUtils:Trans("LID_SEARCH"))
-			window:Filter(window.search:GetText())
-		end
-	end)
 end
 
 function ExpansionUtils:ToggleSettings()
@@ -178,11 +69,14 @@ local function SetCollapsed(key, collapsed)
 	end
 end
 
-local function AddCategory(key)
+local function AddCategory(key, label, navIcon, navSection)
 	settings:AddCategory({
-		["label"] = "LID_" .. key,
+		["label"] = label or ("LID_" .. key),
 		["key"] = key,
-		["search"] = key
+		["search"] = key,
+		["level"] = 1,
+		["navIcon"] = navIcon,
+		["navSection"] = navSection
 	})
 end
 
@@ -202,37 +96,73 @@ local function AddMinimapCheckbox(label, db, key, name)
 	})
 end
 
+ExpansionUtils:InitLanguage({
+	["getDB"] = function() return EVTAB end,
+	["key"] = "LANGUAGE",
+	["onChange"] = NotifyLanguageCallbacks
+})
+
+ExpansionUtils:InitAddonDesign({
+	["getDB"] = function() return EVTAB end,
+	["key"] = "DESIGN",
+	["default"] = "modern"
+})
+
 function ExpansionUtils:InitSettings()
 	EVTAB = EVTAB or {}
+	EVTAB["WHATSNEW"] = EVTAB["WHATSNEW"] or {}
 	if EVTAB["MMBTN"] == nil then ExpansionUtils:SV(EVTAB, "MMBTN", true) end
+	ExpansionUtils:InitLanguage({
+		["getDB"] = function() return EVTAB end,
+		["key"] = "LANGUAGE",
+		["onChange"] = NotifyLanguageCallbacks
+	})
+
+	ExpansionUtils:InitAddonDesign({
+		["getDB"] = function() return EVTAB end,
+		["key"] = "DESIGN",
+		["default"] = "modern"
+	})
+
 	ExpansionUtils:AddSlash("exut", ExpansionUtils.ToggleSettings)
 	ExpansionUtils:AddSlash("expansionutils", ExpansionUtils.ToggleSettings)
 	local title = "|T" .. ICON .. ":16:16:0:0|t ExpansionUtils"
 	local version = "v" .. (ExpansionUtils:GetVersion() or "")
+	local fullTitle = title .. " " .. version
+	if ExpansionUtils.CreateUIWhatsNew then
+		ExpansionUtils.WhatsNew = ExpansionUtils:CreateUIWhatsNew({
+			["name"] = "ExpansionUtilsWhatsNew",
+			["title"] = fullTitle,
+			["db"] = EVTAB["WHATSNEW"],
+			["since"] = "2026-12-28",
+			["getSettings"] = function() return settings end
+		})
+	end
+
 	settings = ExpansionUtils:CreateUIWindow({
 		["name"] = "ExpansionUtilsSettings",
 		["pTab"] = {"CENTER"},
-		["width"] = ExpansionUtils:GV(EVTAB, "WINDOWWIDTH", DEFAULT_WIDTH),
-		["height"] = ExpansionUtils:GV(EVTAB, "WINDOWHEIGHT", DEFAULT_HEIGHT),
-		["minWidth"] = 360,
-		["minHeight"] = 240,
+		["width"] = math.max(MIN_WIDTH, ExpansionUtils:GV(EVTAB, "WINDOWWIDTH", DEFAULT_WIDTH)),
+		["height"] = math.max(MIN_HEIGHT, ExpansionUtils:GV(EVTAB, "WINDOWHEIGHT", DEFAULT_HEIGHT)),
+		["minWidth"] = MIN_WIDTH,
+		["minHeight"] = MIN_HEIGHT,
+		["navigation"] = "pages",
+		["navWidth"] = 192,
+		["design"] = ExpansionUtils:GetDesign(),
 		["onResize"] = function(width, height)
 			ExpansionUtils:SV(EVTAB, "WINDOWWIDTH", width)
 			ExpansionUtils:SV(EVTAB, "WINDOWHEIGHT", height)
 		end,
 		["getCollapsed"] = function(key) return GetCollapsed(key) end,
 		["setCollapsed"] = function(key, collapsed) SetCollapsed(key, collapsed) end,
-		["title"] = title .. " " .. version
+		["title"] = fullTitle
 	})
 
-	AddLanguageSelector(settings)
 	settings:SuspendLayout()
 	settings:AddSearch()
 	settings:AddDiscordFooter("https://discord.gg/CSppjSyt8M")
-	AddCategory("MINIMAPBUTTONS")
-	mmbtnCheckbox = AddMinimapCheckbox("LID_MMBTN", EVTAB, "MMBTN", "ExpansionUtils")
-	if ExpansionUtils:HasSystem("GREATVAULT") then AddMinimapCheckbox("LID_SHOWVAULTMMBTN", EVTAB["MMBtnGreatVault"], "MMBTNGREATVAULT", "ExpansionUtilsGreatVault") end
-	AddCategory("CHARACTEROVERVIEW")
+
+	AddCategory("CHARACTEROVERVIEW", "LID_CHARACTEROVERVIEW", "Interface\\Icons\\INV_Misc_Book_09", "LID_NAV_FEATURES")
 	ExpansionUtils.settingsOnlyMaxLevel = settings:AddCheckbox({
 		["label"] = "LID_ONLYMAXLEVEL",
 		["search"] = "ONLYMAXLEVEL",
@@ -251,19 +181,31 @@ function ExpansionUtils:InitSettings()
 		["func"] = function(value) ExpansionUtils:SetCharacterOverviewFontSize(value) end
 	})
 
-	settings:AddCategory({
-		["label"] = "LID_COLUMNS",
-		["key"] = "COLUMNS",
-		["search"] = "COLUMNS",
-		["sub"] = true
-	})
-
+	AddCategory("COLUMNS", "LID_COLUMNS", "Interface\\Icons\\INV_Misc_Note_01", "LID_NAV_FEATURES")
 	local columnOrder = settings:AddOrderList({
 		["label"] = "LID_COLUMNS",
 		["search"] = "COLUMNS",
 		["items"] = ExpansionUtils:GetCharacterOverviewColumnTree(),
 		["func"] = function() ExpansionUtils:UpdateCharacterOverviewColumns() end
 	})
+
+	if ExpansionUtils:HasSystem("GREATVAULT") then
+		AddCategory("MINIMAPBUTTONS", "LID_MINIMAPBUTTONS", "Interface\\Icons\\INV_Misc_Map_01", "LID_NAV_INTERFACE")
+		AddMinimapCheckbox("LID_SHOWVAULTMMBTN", EVTAB["MMBtnGreatVault"], "MMBTNGREATVAULT", "ExpansionUtilsGreatVault")
+	end
+
+	AddCategory("GENERAL", "LID_GENERAL", "Interface\\Icons\\Trade_Engineering", "LID_NAV_ADDON")
+	local _, mmCb = settings:AddAddonGeneralSettings({
+		["getDB"] = function() return EVTAB end,
+		["mmBtnName"] = "ExpansionUtils",
+		["mmBtnKey"] = "MMBTN",
+		["mmBtnDefault"] = true,
+		["designAdded"] = "2026-12-28",
+		["compAdded"] = "2026-12-28",
+		["whatsNew"] = ExpansionUtils.WhatsNew,
+		["whatsNewAdded"] = "2026-12-28"
+	})
+	mmbtnCheckbox = mmCb
 
 	ExpansionUtils:OnLanguage(function()
 		columnOrder:Refresh()
@@ -276,6 +218,7 @@ function ExpansionUtils:InitSettings()
 		["name"] = "ExpansionUtils",
 		["icon"] = ICON,
 		["dbtab"] = EVTAB,
+		["addoncompEnabled"] = ExpansionUtils:GV(EVTAB, "ADDONCOMPARTMENT", true),
 		["vTT"] = {{title, version}, {"LID_LEFTCLICK", "LID_OPENSETTINGS"}, {"LID_SHIFTLEFTCLICK", "LID_TOGGLECHARACTEROVERVIEW"}, {"LID_RIGHTCLICK", "LID_OPENSETTINGS"}, {"LID_SHIFTRIGHTCLICK", "LID_HIDEMINIMAPBUTTON"}},
 		["funcL"] = function() ExpansionUtils:ToggleSettings() end,
 		["funcSL"] = function() ExpansionUtils:ToggleCharacterOverview() end,
@@ -283,9 +226,16 @@ function ExpansionUtils:InitSettings()
 		["funcSR"] = function()
 			ExpansionUtils:SV(EVTAB, "MMBTN", false)
 			ExpansionUtils:HideMMBtn("ExpansionUtils")
+			if settings and settings.SyncMMBtn then settings:SyncMMBtn("ExpansionUtils", false) end
 			if mmbtnCheckbox then mmbtnCheckbox:SetChecked(false) end
 			ExpansionUtils:MSG(ExpansionUtils:Trans("LID_MMBTNHIDDEN"))
 		end,
 		["dbkey"] = "MMBTN"
 	})
+
+	if ExpansionUtils.WhatsNew then
+		C_Timer.After(2, function()
+			if ExpansionUtils.WhatsNew and not InCombatLockdown() then ExpansionUtils.WhatsNew:ShowIfNew() end
+		end)
+	end
 end
